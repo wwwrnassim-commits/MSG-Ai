@@ -1,8 +1,8 @@
 import os
-import tempfile
 from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from google import genai
+from google.genai import types
 
 app = FastAPI()
 
@@ -15,42 +15,44 @@ app.add_middleware(
 
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 
-@app.post("/process")
-async def process_media(
-    file: UploadFile = File(None),
-    text: str = Form(""),
-    language: str = Form("ar")
+@app.get("/")
+def home():
+    return {"status": "MSG Ai Server is Running!"}
+
+@app.post("/chat")
+async def chat_endpoint(
+    message: str = Form(default=""),
+    media: UploadFile = File(default=None),
+    audio: UploadFile = File(default=None),
 ):
-    contents = []
-    temp_path = None
-    uploaded_file = None
-
     try:
-        if file and file.filename:
-            suffix = os.path.splitext(file.filename)[1] or ".bin"
-            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temp_file:
-                temp_file.write(await file.read())
-                temp_path = temp_file.name
-            uploaded_file = client.files.upload(file=temp_path)
-            contents.append(uploaded_file)
+        contents = [
+            "أنت مساعد ذكي متعدد اللغات اسمك MSG Ai. اكتشف لغة المستخدم تلقائياً (سواء كانت نصاً أو صوتاً أو صورة أو فيديو) وأجب بنفس اللغة بدقة واحترافية."
+        ]
 
-        prompt = (
-            f"أنت مساعد ذكي متعدد اللغات. لغة جهاز المستخدم هي ({language}). "
-            f"رسالة المستخدم النصية: '{text}'. "
-            "حلل الملف المرفق (صورة، فيديو، أو صوت) إن وجد، وأجب المستخدم بشكل احترافي ومباشر وبنفس اللغة التي استخدمها."
-        )
-        contents.append(prompt)
+        if message.strip():
+            contents.append(message)
+
+        if media is not None:
+            file_bytes = await media.read()
+            mime_type = media.content_type or "image/jpeg"
+            contents.append(
+                types.Part.from_bytes(data=file_bytes, mime_type=mime_type)
+            )
+
+        if audio is not None:
+            audio_bytes = await audio.read()
+            audio_mime = audio.content_type or "audio/m4a"
+            contents.append(
+                types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime)
+            )
 
         response = client.models.generate_content(
             model="gemini-2.5-flash",
-            contents=contents
+            contents=contents,
         )
 
-        if uploaded_file:
-            client.files.delete(name=uploaded_file.name)
+        return {"reply": response.text}
 
-        return {"status": "success", "reply": response.text}
-
-    finally:
-        if temp_path and os.path.exists(temp_path):
-            os.remove(temp_path)
+    except Exception as e:
+        return {"reply": f"⚠️ حدث خطأ في الخادم: {str(e)}"}
