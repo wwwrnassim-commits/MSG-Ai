@@ -27,7 +27,7 @@ async def chat_endpoint(
 ):
     try:
         contents = [
-            "أنت مساعد ذكي متعدد اللغات اسمك MSG Ai. اكتشف لغة المستخدم تلقائياً (سواء كانت نصاً أو صوتاً أو صورة أو فيديو) وأجب بنفس اللغة بدقة واحترافية."
+            "أنت مساعد ذكي متعدد اللغات اسمك MSG Ai. أجب بلغة المستخدم بوضوح واحترافية."
         ]
 
         if message.strip():
@@ -35,24 +35,24 @@ async def chat_endpoint(
 
         if media is not None:
             file_bytes = await media.read()
-            mime_type = media.content_type or "image/jpeg"
+            mime_type = media.content_type
             contents.append(
                 types.Part.from_bytes(data=file_bytes, mime_type=mime_type)
             )
 
         if audio is not None:
             audio_bytes = await audio.read()
-            audio_mime = audio.content_type or "audio/m4a"
+            audio_mime = audio.content_type
             contents.append(
                 types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime)
             )
 
         response = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=contents,
         )
 
         return {"reply": response.text}
 
     except Exception as e:
-        return {"reply": f"⚠️ حدث خطأ في الخادم: {str(e)}"}
+        return {"reply": f"⚠️ خطأ في الخادم: {str(e)}"}
